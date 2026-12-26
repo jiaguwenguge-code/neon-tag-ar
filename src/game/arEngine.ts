@@ -2059,12 +2059,19 @@ export class NeonTagAREngine {
       this.renderer = new THREE.WebGLRenderer({
         alpha: true,
         antialias: true,
+        preserveDrawingBuffer: true,
         powerPreference: 'high-performance',
       });
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.12;
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.renderer.domElement.addEventListener('webglcontextlost', (ev) => {
+        ev.preventDefault();
+      });
+      this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+        this.applyModeVisuals();
+      });
     }
 
     const dom = this.renderer.domElement;
@@ -3674,12 +3681,15 @@ export class NeonTagAREngine {
 
     if (this.renderer) {
       if (isGunsmith) {
+        this.scene.background = new THREE.Color(0x0b1018);
         this.renderer.setClearColor(0x0b1018, 1);
         this.scene.fog = null;
       } else if (this.cameraActive) {
+        this.scene.background = null;
         this.renderer.setClearColor(0x000000, 0);
         this.scene.fog = null;
       } else {
+        this.scene.background = new THREE.Color(0x0b121c);
         this.renderer.setClearColor(0x0b121c, 1);
         this.scene.fog = new THREE.FogExp2('#0d1622', 0.02);
       }
