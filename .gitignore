@@ -13,3 +13,6 @@
 !/.gitignore
 !/.gcloudignore
 !/.firebaserc
+
+# Auto-cloned attached repo directory
+/jiaguwenguge-code/
