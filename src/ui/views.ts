@@ -751,18 +751,20 @@ export function renderCombatHud(state: UIState): string {
         </div>
       </div>
 
+      ${state.combatMode === 'solo' ? `<div class="hud-compass" id="hud-compass" aria-label="敌方方位雷达"></div>` : ''}
       ${bossBar}
       ${tagCardHtml}
 
       <div class="reticle-center ${state.reticleState}" aria-hidden="true">
         <div class="reticle-ring"></div>
+        <div class="reticle-hitmarker"></div>
         <div class="reticle-dot"></div>
       </div>
 
       ${
         state.cameraActive
           ? `<div class="vision-badge">${state.visionMode === 'local-silhouette' ? `端侧识别 ${Math.round(state.visionConfidence * 100)}% · 视频不出端` : '视觉校准中'}</div>`
-          : `<div class="vision-badge" style="color:#b4c0d2;">拖拽画面 / WASD 瞄准 · 空格或按钮射击</div>`
+          : `<div class="vision-badge" style="color:#d6e4f0;">点击画面射击 · 拖拽 / WASD 瞄准 · 空格连射</div>`
       }
 
       <div class="hud-bottom">

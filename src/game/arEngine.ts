@@ -806,43 +806,43 @@ export class NeonTagAREngine {
   }
 
   private setupLighting(): void {
-    // Arena vibrant street-party lighting
-    const hemi = new THREE.HemisphereLight('#dcb8ff', '#1a2f5c', 1.35);
-    const key = new THREE.DirectionalLight('#fff5eb', 1.5);
+    // Arena vibrant street-party lighting (no purple haze)
+    const hemi = new THREE.HemisphereLight('#d6f6ff', '#101d28', 1.45);
+    const key = new THREE.DirectionalLight('#fff8ed', 1.65);
     key.position.set(8, 16, 10);
-    const cyanRim = new THREE.DirectionalLight('#00f0ff', 0.95);
+    const cyanRim = new THREE.DirectionalLight('#00e5ff', 1.1);
     cyanRim.position.set(-10, 6, -8);
-    const magentaPoint = new THREE.PointLight('#ff2bd6', 2.2, 36, 1.4);
-    magentaPoint.position.set(9, 5, -9);
-    const limePoint = new THREE.PointLight('#b8ff00', 1.8, 36, 1.4);
+    const coralPoint = new THREE.PointLight('#ff4769', 2.4, 38, 1.35);
+    coralPoint.position.set(9, 5, -9);
+    const limePoint = new THREE.PointLight('#a8ff00', 2.0, 38, 1.35);
     limePoint.position.set(-9, 4, -8);
-    const viewFill = new THREE.PointLight('#c8f6ff', 1.2, 8, 1.6);
+    const viewFill = new THREE.PointLight('#e0faff', 1.45, 9, 1.5);
     viewFill.position.set(0.4, 0.5, 0.2);
     this.camera.add(viewFill);
-    this.arenaLights.add(hemi, key, cyanRim, magentaPoint, limePoint);
+    this.arenaLights.add(hemi, key, cyanRim, coralPoint, limePoint);
 
     // Gunsmith showcase studio lights
-    const gsHemi = new THREE.HemisphereLight('#f2e8ff', '#181036', 1.4);
-    const gsKey = new THREE.DirectionalLight('#ffffff', 2.0);
+    const gsHemi = new THREE.HemisphereLight('#eafaff', '#0d1520', 1.6);
+    const gsKey = new THREE.DirectionalLight('#ffffff', 2.25);
     gsKey.position.set(2.5, 3.5, 3.2);
-    const gsCyan = new THREE.PointLight('#00f0ff', 2.5, 14, 1.5);
+    const gsCyan = new THREE.PointLight('#00e5ff', 2.8, 14, 1.4);
     gsCyan.position.set(-2.4, 1.2, 1.4);
-    const gsPink = new THREE.PointLight('#ff2bd6', 2.2, 14, 1.5);
-    gsPink.position.set(2.4, 0.6, -1.8);
-    const gsLime = new THREE.PointLight('#b8ff00', 1.6, 10, 1.6);
+    const gsCoral = new THREE.PointLight('#ff4769', 2.2, 14, 1.4);
+    gsCoral.position.set(2.4, 0.6, -1.8);
+    const gsLime = new THREE.PointLight('#a8ff00', 1.8, 10, 1.5);
     gsLime.position.set(0, -1.2, 2.0);
-    this.gunsmithLights.add(gsHemi, gsKey, gsCyan, gsPink, gsLime);
+    this.gunsmithLights.add(gsHemi, gsKey, gsCyan, gsCoral, gsLime);
   }
 
   private buildLoftArena(): void {
-    // Sky dome gradient shell
+    // Sky dome gradient shell (obsidian + teal-cyan street spotlights)
     const skyTex = makeCanvasTexture(128, 256, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#0d0624');
-      g.addColorStop(0.38, '#1e0e46');
-      g.addColorStop(0.55, '#2b1058');
-      g.addColorStop(0.75, '#0f234c');
-      g.addColorStop(1, '#120829');
+      g.addColorStop(0, '#070b12');
+      g.addColorStop(0.38, '#0c1926');
+      g.addColorStop(0.55, '#102836');
+      g.addColorStop(0.75, '#0b1824');
+      g.addColorStop(1, '#080c12');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     });
@@ -1008,12 +1008,12 @@ export class NeonTagAREngine {
   }
 
   private buildGunsmithShowcase(): void {
-    // Vibrant stylized backdrop sphere for gunsmith studio
+    // Vibrant stylized backdrop sphere for gunsmith studio (no purple haze)
     const bgTex = makeCanvasTexture(128, 256, (ctx, w, h) => {
       const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#100826');
-      g.addColorStop(0.55, '#25104b');
-      g.addColorStop(1, '#0b1936');
+      g.addColorStop(0, '#090d14');
+      g.addColorStop(0.52, '#10202e');
+      g.addColorStop(1, '#0b121c');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     });
@@ -1026,14 +1026,14 @@ export class NeonTagAREngine {
     // Pedestal base turntable
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(1.15, 1.32, 0.22, 48),
-      new THREE.MeshStandardMaterial({ color: '#1b1433', roughness: 0.35, metalness: 0.65 })
+      new THREE.MeshStandardMaterial({ color: '#141b26', roughness: 0.32, metalness: 0.72 })
     );
     base.position.y = -0.62;
     this.gunsmithGroup.add(base);
 
     const innerDisc = new THREE.Mesh(
       new THREE.CylinderGeometry(0.95, 0.98, 0.04, 48),
-      new THREE.MeshStandardMaterial({ color: '#26184e', roughness: 0.28, metalness: 0.75 })
+      new THREE.MeshStandardMaterial({ color: '#1a2636', roughness: 0.26, metalness: 0.8 })
     );
     innerDisc.position.y = -0.49;
     this.gunsmithGroup.add(innerDisc);
@@ -2268,6 +2268,16 @@ export class NeonTagAREngine {
 
   public getActiveEnemyCount(): number {
     return this.enemies.size;
+  }
+
+  public getEnemyRadarBlips(): { id: string; relAz: number; isBoss: boolean }[] {
+    const out: { id: string; relAz: number; isBoss: boolean }[] = [];
+    this.enemies.forEach((enemy) => {
+      let rel = ((enemy.azimuth - this.azimuth + 540) % 360) - 180;
+      if (rel > 180) rel -= 360;
+      out.push({ id: enemy.id, relAz: rel, isBoss: enemy.kind === 'boss' });
+    });
+    return out;
   }
 
   public syncRoomPlayers(players: RoomPlayerState[], localPlayerId: string): void {

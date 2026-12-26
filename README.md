@@ -2,7 +2,7 @@
 
 街头霓虹涂鸦风 WebAR 激光 / 彩弹枪战派对游戏，面向 Web 与抖音小游戏双端适配（共享核心逻辑 + 平台适配层）。
 
-- **线上公网试玩**：https://neon-tag-ar-196215044444.asia-east1.run.app
+- **线上公网试玩**：https://neon-tag-ar.cloud.run （备用：https://neon-tag-ar-196215044444.asia-east1.run.app ）
 - **代码仓库**：https://github.com/jiaguwenguge-code/neon-tag-ar
 
 ## 核心特性

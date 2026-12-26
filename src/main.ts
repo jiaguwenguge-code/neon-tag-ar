@@ -333,11 +333,47 @@ function updateStageMode(): void {
   }
 }
 
+let lastRenderedView: AppView | null = null;
+let radarTimer: number | null = null;
+let stageTapStart: { x: number; y: number } | null = null;
+
+function spawnDamagePopup(text: string, eliminated: boolean): void {
+  const el = document.createElement('div');
+  el.className = eliminated ? 'dmg-popup elim' : 'dmg-popup';
+  el.textContent = text;
+  const jitterX = (Math.random() - 0.5) * 44;
+  const jitterY = (Math.random() - 0.5) * 28;
+  el.style.left = `calc(50% + ${Math.round(jitterX)}px)`;
+  el.style.top = `calc(46% + ${Math.round(jitterY)}px)`;
+  splatLayer.appendChild(el);
+  window.setTimeout(() => el.remove(), 750);
+}
+
+function updateRadarCompass(): void {
+  if (state.view !== 'combat' || state.combatMode !== 'solo') return;
+  const compass = document.getElementById('hud-compass');
+  if (!compass) return;
+  const blips = engine.getEnemyRadarBlips();
+  compass.innerHTML = blips
+    .map((b) => {
+      const clamped = Math.max(-110, Math.min(110, b.relAz));
+      const pct = 50 + (clamped / 110) * 46;
+      return `<span class="compass-blip ${b.isBoss ? 'boss' : ''}" style="left:${pct.toFixed(1)}%"></span>`;
+    })
+    .join('');
+}
+
 function render(): void {
+  const viewChanged = lastRenderedView !== state.view;
+  lastRenderedView = state.view;
+  if (viewChanged) {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }
   updateStageMode();
 
   if (state.view === 'combat') {
     uiRoot.innerHTML = renderCombatHud(state);
+    updateRadarCompass();
     return;
   }
 
@@ -502,7 +538,9 @@ engine.setCallbacks({
   onHitFeedback: (info) => {
     soundEngine.playHit(info.eliminated);
     if (info.targetKind === 'drone' || info.targetKind === 'boss') {
-      soloDamage += Math.round(info.damage);
+      const dmgVal = Math.round(info.damage);
+      soloDamage += dmgVal;
+      spawnDamagePopup(info.eliminated ? `击破 -${dmgVal}` : `-${dmgVal}`, info.eliminated);
     }
     state.reticleState = 'hit';
     patchCombatHudFast();
@@ -510,7 +548,7 @@ engine.setCallbacks({
     hitReticleTimer = window.setTimeout(() => {
       state.reticleState = 'idle';
       patchCombatHudFast();
-    }, 130);
+    }, 150);
   },
   onVisionUpdate: (res) => {
     state.visionConfidence = res.confidence;
@@ -585,6 +623,8 @@ function startSoloMode(): void {
   engine.recenter();
   spawnSoloWave(1);
   startCooldownTicker();
+  if (radarTimer !== null) window.clearInterval(radarTimer);
+  radarTimer = window.setInterval(updateRadarCompass, 140);
   render();
 }
 
@@ -606,14 +646,22 @@ function spawnSoloWave(wave: number): void {
   }
 
   let idx = 0;
+  const totalDrones = plan.drones.reduce((sum, g) => sum + g.count, 0);
   for (const group of plan.drones) {
     for (let i = 0; i < group.count; i++) {
-      const pairOffset = plan.pairSpawn ? (idx % 2 === 0 ? -12 : 12) : 0;
-      const baseAngle = ((idx * 58) % 240) - 120 + pairOffset;
+      let baseAngle: number;
+      if (wave === 1 && totalDrones <= 5) {
+        // Place all Wave 1 drones in front so players engage immediately
+        const step = totalDrones > 1 ? 84 / (totalDrones - 1) : 0;
+        baseAngle = -42 + idx * step;
+      } else {
+        const pairOffset = plan.pairSpawn ? (idx % 2 === 0 ? -12 : 12) : 0;
+        baseAngle = ((idx * 58) % 240) - 120 + pairOffset;
+      }
       engine.spawnDrone(group.type, {
         azimuth: baseAngle,
-        elevation: -4 + (idx % 3) * 8,
-        distance: 8 + (idx % 4) * 1.4,
+        elevation: -2 + (idx % 3) * 5,
+        distance: wave === 1 ? 8.2 + (idx % 2) * 1.1 : 8 + (idx % 4) * 1.4,
         hpMultiplier: group.hpMultiplier,
       });
       idx += 1;
@@ -829,6 +877,10 @@ function stopCombatLoops(): void {
   if (cooldownTickTimer !== null) {
     window.clearInterval(cooldownTickTimer);
     cooldownTickTimer = null;
+  }
+  if (radarTimer !== null) {
+    window.clearInterval(radarTimer);
+    radarTimer = null;
   }
   if (waveTransitionTimer !== null) {
     window.clearTimeout(waveTransitionTimer);
@@ -1365,18 +1417,32 @@ document.addEventListener('click', async (ev) => {
   }
 });
 
-// Hold-to-fire support on fire button (single pointerdown trigger, no duplicate click firing)
+// Hold-to-fire support on fire button + quick tap-to-shoot on 3D canvas
 document.addEventListener('pointerdown', (ev) => {
-  const btn = (ev.target as HTMLElement | null)?.closest('#btn-combat-fire');
-  if (!btn) return;
-  fireSingleShot();
-  if (fireHoldTimer !== null) window.clearInterval(fireHoldTimer);
-  fireHoldTimer = window.setInterval(() => fireSingleShot(), 85);
+  const el = ev.target as HTMLElement | null;
+  if (el?.closest('#btn-combat-fire')) {
+    fireSingleShot();
+    if (fireHoldTimer !== null) window.clearInterval(fireHoldTimer);
+    fireHoldTimer = window.setInterval(() => fireSingleShot(), 85);
+    return;
+  }
+  if (state.view === 'combat' && el && stageEl.contains(el)) {
+    stageTapStart = { x: ev.clientX, y: ev.clientY };
+  }
 });
-window.addEventListener('pointerup', () => {
+window.addEventListener('pointerup', (ev) => {
   if (fireHoldTimer !== null) {
     window.clearInterval(fireHoldTimer);
     fireHoldTimer = null;
+  }
+  if (stageTapStart && state.view === 'combat') {
+    const dist = Math.hypot(ev.clientX - stageTapStart.x, ev.clientY - stageTapStart.y);
+    stageTapStart = null;
+    if (dist < 7) {
+      fireSingleShot();
+    }
+  } else {
+    stageTapStart = null;
   }
 });
 window.addEventListener('pointercancel', () => {
@@ -1384,6 +1450,7 @@ window.addEventListener('pointercancel', () => {
     window.clearInterval(fireHoldTimer);
     fireHoldTimer = null;
   }
+  stageTapStart = null;
 });
 
 // Desktop keyboard shortcuts during combat
