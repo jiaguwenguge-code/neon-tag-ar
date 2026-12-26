@@ -176,6 +176,7 @@ select:focus-visible {
   opacity: 1;
   pointer-events: auto;
   touch-action: none;
+  background-color: #0b1018;
 }
 
 #vfx-flash-overlay {
@@ -215,7 +216,6 @@ select:focus-visible {
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
-  mix-blend-mode: screen;
   opacity: 0.92;
   animation: splatFade 1.45s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
 }

@@ -3674,14 +3674,14 @@ export class NeonTagAREngine {
 
     if (this.renderer) {
       if (isGunsmith) {
-        this.renderer.setClearColor(0x130a2b, 1);
+        this.renderer.setClearColor(0x0b1018, 1);
         this.scene.fog = null;
       } else if (this.cameraActive) {
         this.renderer.setClearColor(0x000000, 0);
         this.scene.fog = null;
       } else {
-        this.renderer.setClearColor(0x140b2e, 1);
-        this.scene.fog = new THREE.FogExp2('#150c2e', 0.022);
+        this.renderer.setClearColor(0x0b121c, 1);
+        this.scene.fog = new THREE.FogExp2('#0d1622', 0.02);
       }
     }
   }
