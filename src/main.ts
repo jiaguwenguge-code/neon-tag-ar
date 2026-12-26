@@ -446,7 +446,11 @@ function patchCombatHudFast(): void {
 // Engine Setup & Callbacks
 // ---------------------------------------------------------------------------
 
-engine.mount(stageEl, videoEl);
+try {
+  engine.mount(stageEl, videoEl);
+} catch (err) {
+  console.error('3D WebGL engine failed to mount:', err);
+}
 engine.setCallbacks({
   onPlayerDamaged: (damage, sourceName, isBoss) => {
     if (state.view !== 'combat' || state.combatMode !== 'solo') return;
