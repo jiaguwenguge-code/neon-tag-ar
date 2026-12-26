@@ -1,0 +1,24 @@
+{
+  "deviceOrientation": "landscape",
+  "showStatusBar": false,
+  "networkTimeout": {
+    "request": 10000,
+    "connectSocket": 15000,
+    "uploadFile": 15000,
+    "downloadFile": 15000
+  },
+  "permission": {
+    "scope.camera": {
+      "desc": "用于开启实景 AR 霓虹派对对战画面与本地轮廓辅助瞄准（画面绝不上传服务器）"
+    },
+    "scope.userFuzzyLocation": {
+      "desc": "用于附近线下好友开房匹配（可选）"
+    }
+  },
+  "setting": {
+    "urlCheck": true,
+    "minified": true
+  },
+  "navigateToMiniProgramAppIdList": [],
+  "subpackages": []
+}

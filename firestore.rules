@@ -1,0 +1,325 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// 1. Collection /players/{userId} (Owner-only account state; NO email/phone/address PII)
+//    - Server-authoritative (immutable from client update; mutated via Admin SDK only):
+//      xp, passXp, rank, nBucks, elitePass, ownedWeaponIds, ownedAttachmentIds,
+//      ownedSkinIds, ownedTagCardIds, powerUpInventory, bestWave, totalTags,
+//      matchesPlayed, matchesWon, claimedFreeTiers, claimedEliteTiers, photoURL, createdAt
+//    - Owner-mutable preferences & equipped cosmetics (cross-checked against owned*Ids & slots):
+//      displayName, lowFlashMode, projectileStyle, equippedWeaponId,
+//      equippedAttachments, equippedSkinId, equippedTagCardId, updatedAt (== request.time)
+//
+// 2. Collection /leaderboard/{userId} (Public PII-free & economy-free leaderboard cards)
+//    - Written exclusively by Cloud Run Admin SDK (`allow write: if false;` for clients)
+//    - Fields: uid, displayName, photoURL (trusted Google avatar URL or ''), xp, rank,
+//      totalTags, bestWave, matchesWon, equippedTagCardId, updatedAt (timestamp)
+//
+// 3. Collection /matchLogs/{matchId} (Owner-scoped immutable match history)
+//    - Written exclusively by Cloud Run Admin SDK (`allow create, update, delete: if false;`)
+//    - Fields: ownerId, mode, projectileStyle, waveReached, tags, deaths, damageDealt,
+//      placement, rewardBucks, rewardXp, weaponId, roomCode, playedAt (timestamp)
+//
+// Access Matrix:
+// - /players/{userId}:
+//     get: owner only (isOwner(userId))
+//     list: denied (public rankings read from /leaderboard)
+//     create: owner only, exact starter defaults, createdAt == request.time, updatedAt == request.time
+//     update: owner only, all economy/entitlement/stat/unlock/tier/photoURL fields immutable; updatedAt == request.time
+//     delete: denied
+// - /leaderboard/{userId}:
+//     get: any authenticated user
+//     list: any authenticated user with 0 < request.query.limit <= 50
+//     create, update, delete: denied (Admin SDK only)
+// - /matchLogs/{matchId}:
+//     get: owner only (resource.data.get('ownerId', '') == request.auth.uid)
+//     list: owner only (resource.data.ownerId == request.auth.uid && 0 < request.query.limit <= 50)
+//     create, update, delete: denied (Admin SDK only)
+// - /soloSessions/{userId}:
+//     client read/write denied via default deny (Admin SDK only ephemeral active solo run tracking)
+// - Default deny all other paths.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen && val.trim().size() >= 1;
+    }
+
+    function isOptionalGooglePhotoUrl(url) {
+      return url is string
+        && url.size() <= 512
+        && (url == '' || url.matches('^https://lh[3-6][.]googleusercontent[.]com/[^\\s]+$'));
+    }
+
+    function isBoundedInt(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isWeaponId(id) {
+      return id is string && id in [
+        'viper', 'onyx', 'volt', 'condor',
+        'mongoose', 'piranha', 'hornet', 'locust', 'mantis',
+        'gepard', 'stingray', 'rattler', 'kodiak', 'osprey', 'bison', 'longbow', 'kestrel', 'caracal',
+        'breaker', 'squall', 'warthog',
+        'mammoth', 'havoc'
+      ];
+    }
+
+    function isValidWeaponList(arr) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= 23
+        && arr.toSet().size() == arr.size()
+        && arr.toSet().hasOnly([
+          'viper', 'onyx', 'volt', 'condor',
+          'mongoose', 'piranha', 'hornet', 'locust', 'mantis',
+          'gepard', 'stingray', 'rattler', 'kodiak', 'osprey', 'bison', 'longbow', 'kestrel', 'caracal',
+          'breaker', 'squall', 'warthog',
+          'mammoth', 'havoc'
+        ]);
+    }
+
+    function isValidAttachmentList(arr) {
+      return arr is list
+        && arr.size() <= 20
+        && arr.toSet().size() == arr.size()
+        && arr.toSet().hasOnly([
+          'optic_iron_holo', 'optic_reflex_neo', 'optic_acog_party', 'optic_sniper_pulse',
+          'emitter_std', 'emitter_comp_pop', 'emitter_choke_splash', 'emitter_amp_overdrive',
+          'grip_tact', 'grip_angled_glide', 'grip_vert_anchor', 'grip_gyro_zero',
+          'laser_cyan', 'laser_lime_snap', 'laser_coral_flare', 'laser_prism_lock',
+          'cell_std', 'cell_cryo_vent', 'cell_turbo_coil', 'cell_nova_core'
+        ]);
+    }
+
+    function isValidSkinList(arr) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= 6
+        && arr.toSet().size() == arr.size()
+        && arr.toSet().hasOnly([
+          'graffiti_party', 'cyber_cyan', 'acid_pop', 'coral_rush', 'solar_gold', 'obsidian_chrome'
+        ]);
+    }
+
+    function isValidTagCardList(arr) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= 3
+        && arr.toSet().size() == arr.size()
+        && arr.toSet().hasOnly(['neon_king', 'toxic_splash', 'solar_flare']);
+    }
+
+    function isValidTierList(arr) {
+      return arr is list
+        && arr.size() <= 15
+        && arr.toSet().size() == arr.size()
+        && arr.toSet().hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    }
+
+    function isRankValidForXp(rank, xp) {
+      return (rank == 1 && xp < 800)
+        || (rank == 5 && xp >= 800 && xp < 2500)
+        || (rank == 10 && xp >= 2500 && xp < 6500)
+        || (rank == 18 && xp >= 6500 && xp < 14000)
+        || (rank == 28 && xp >= 14000 && xp < 26000)
+        || (rank == 38 && xp >= 26000 && xp < 45000)
+        || (rank == 50 && xp >= 45000);
+    }
+
+    function isTierListUnlocked(tiers, passXp) {
+      return (!(1 in tiers) || passXp >= 200)
+        && (!(2 in tiers) || passXp >= 450)
+        && (!(3 in tiers) || passXp >= 750)
+        && (!(4 in tiers) || passXp >= 1100)
+        && (!(5 in tiers) || passXp >= 1500)
+        && (!(6 in tiers) || passXp >= 1950)
+        && (!(7 in tiers) || passXp >= 2450)
+        && (!(8 in tiers) || passXp >= 3000)
+        && (!(9 in tiers) || passXp >= 3600)
+        && (!(10 in tiers) || passXp >= 4250)
+        && (!(11 in tiers) || passXp >= 4950)
+        && (!(12 in tiers) || passXp >= 5700)
+        && (!(13 in tiers) || passXp >= 6500)
+        && (!(14 in tiers) || passXp >= 7400)
+        && (!(15 in tiers) || passXp >= 8400);
+    }
+
+    function isOptionalOwnedSlotAttachment(attMap, slot, ownedIds, allowedSlotIds) {
+      return !(slot in attMap)
+        || (attMap[slot] is string
+            && attMap[slot] in allowedSlotIds
+            && attMap[slot] in ownedIds);
+    }
+
+    function isValidEquippedAttachments(attMap, ownedIds) {
+      return attMap is map
+        && attMap.size() <= 5
+        && attMap.keys().hasOnly(['optic', 'emitter', 'grip', 'laser', 'cell'])
+        && isOptionalOwnedSlotAttachment(attMap, 'optic', ownedIds, [
+          'optic_iron_holo', 'optic_reflex_neo', 'optic_acog_party', 'optic_sniper_pulse'
+        ])
+        && isOptionalOwnedSlotAttachment(attMap, 'emitter', ownedIds, [
+          'emitter_std', 'emitter_comp_pop', 'emitter_choke_splash', 'emitter_amp_overdrive'
+        ])
+        && isOptionalOwnedSlotAttachment(attMap, 'grip', ownedIds, [
+          'grip_tact', 'grip_angled_glide', 'grip_vert_anchor', 'grip_gyro_zero'
+        ])
+        && isOptionalOwnedSlotAttachment(attMap, 'laser', ownedIds, [
+          'laser_cyan', 'laser_lime_snap', 'laser_coral_flare', 'laser_prism_lock'
+        ])
+        && isOptionalOwnedSlotAttachment(attMap, 'cell', ownedIds, [
+          'cell_std', 'cell_cryo_vent', 'cell_turbo_coil', 'cell_nova_core'
+        ]);
+    }
+
+    function isValidPowerUpInventory(inv) {
+      return inv is map
+        && inv.size() == 4
+        && inv.keys().hasAll(['flashbang', 'frag', 'smoke', 'cooldown'])
+        && inv.keys().hasOnly(['flashbang', 'frag', 'smoke', 'cooldown'])
+        && isBoundedInt(inv.flashbang, 0, 999)
+        && isBoundedInt(inv.frag, 0, 999)
+        && isBoundedInt(inv.smoke, 0, 999)
+        && isBoundedInt(inv.cooldown, 0, 999);
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'photoURL', 'xp', 'passXp', 'rank', 'nBucks',
+          'elitePass', 'equippedWeaponId', 'equippedAttachments', 'equippedSkinId',
+          'equippedTagCardId', 'ownedWeaponIds', 'ownedAttachmentIds',
+          'ownedSkinIds', 'ownedTagCardIds', 'powerUpInventory', 'bestWave',
+          'totalTags', 'matchesPlayed', 'matchesWon', 'claimedFreeTiers',
+          'claimedEliteTiers', 'lowFlashMode', 'projectileStyle', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'photoURL', 'xp', 'passXp', 'rank', 'nBucks',
+          'elitePass', 'equippedWeaponId', 'equippedAttachments', 'equippedSkinId',
+          'equippedTagCardId', 'ownedWeaponIds', 'ownedAttachmentIds',
+          'ownedSkinIds', 'ownedTagCardIds', 'powerUpInventory', 'bestWave',
+          'totalTags', 'matchesPlayed', 'matchesWon', 'claimedFreeTiers',
+          'claimedEliteTiers', 'lowFlashMode', 'projectileStyle', 'createdAt', 'updatedAt'
+        ])
+        && isValidNonEmptyString(data.uid, 128)
+        && isValidNonEmptyString(data.displayName, 40)
+        && isOptionalGooglePhotoUrl(data.photoURL)
+        && isBoundedInt(data.xp, 0, 50000000)
+        && isBoundedInt(data.passXp, 0, 50000000)
+        && isBoundedInt(data.rank, 1, 50)
+        && isRankValidForXp(data.rank, data.xp)
+        && isBoundedInt(data.nBucks, 0, 10000000)
+        && data.elitePass is bool
+        && isValidWeaponList(data.ownedWeaponIds)
+        && isValidAttachmentList(data.ownedAttachmentIds)
+        && isValidSkinList(data.ownedSkinIds)
+        && isValidTagCardList(data.ownedTagCardIds)
+        && isWeaponId(data.equippedWeaponId)
+        && data.equippedWeaponId in data.ownedWeaponIds
+        && data.equippedSkinId is string && data.equippedSkinId in data.ownedSkinIds
+        && data.equippedTagCardId is string && data.equippedTagCardId in data.ownedTagCardIds
+        && isValidEquippedAttachments(data.equippedAttachments, data.ownedAttachmentIds)
+        && isValidPowerUpInventory(data.powerUpInventory)
+        && isBoundedInt(data.bestWave, 0, 500)
+        && isBoundedInt(data.totalTags, 0, 1000000)
+        && isBoundedInt(data.matchesPlayed, 0, 1000000)
+        && isBoundedInt(data.matchesWon, 0, 1000000)
+        && data.matchesWon <= data.matchesPlayed
+        && isValidTierList(data.claimedFreeTiers)
+        && isValidTierList(data.claimedEliteTiers)
+        && isTierListUnlocked(data.claimedFreeTiers, data.passXp)
+        && isTierListUnlocked(data.claimedEliteTiers, data.passXp)
+        && (data.claimedEliteTiers.size() == 0 || data.elitePass == true)
+        && data.lowFlashMode is bool
+        && (data.projectileStyle == 'laser' || data.projectileStyle == 'paintball')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasStarterProfileState(data) {
+      return data.xp == 0
+        && data.passXp == 0
+        && data.rank == 1
+        && data.nBucks == 500
+        && data.elitePass == false
+        && data.bestWave == 0
+        && data.totalTags == 0
+        && data.matchesPlayed == 0
+        && data.matchesWon == 0
+        && data.claimedFreeTiers.size() == 0
+        && data.claimedEliteTiers.size() == 0
+        && data.ownedWeaponIds.size() == 1
+        && data.ownedWeaponIds.toSet().hasOnly(['viper'])
+        && data.ownedAttachmentIds.size() == 5
+        && data.ownedAttachmentIds.toSet().hasOnly([
+          'optic_iron_holo', 'emitter_std', 'grip_tact', 'laser_cyan', 'cell_std'
+        ])
+        && data.ownedSkinIds.size() == 1
+        && data.ownedSkinIds.toSet().hasOnly(['graffiti_party'])
+        && data.ownedTagCardIds.size() == 1
+        && data.ownedTagCardIds.toSet().hasOnly(['neon_king'])
+        && data.powerUpInventory.flashbang == 3
+        && data.powerUpInventory.frag == 3
+        && data.powerUpInventory.smoke == 2
+        && data.powerUpInventory.cooldown == 3;
+    }
+
+    match /players/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && isValidPlayerProfile(request.resource.data)
+        && hasStarterProfileState(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && isValidPlayerProfile(request.resource.data)
+        && areImmutableFieldsUnchanged([
+          'uid', 'photoURL', 'createdAt',
+          'xp', 'passXp', 'rank', 'nBucks', 'elitePass',
+          'ownedWeaponIds', 'ownedAttachmentIds', 'ownedSkinIds', 'ownedTagCardIds',
+          'powerUpInventory', 'bestWave', 'totalTags', 'matchesPlayed', 'matchesWon',
+          'claimedFreeTiers', 'claimedEliteTiers'
+        ])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated()
+        && request.query.limit != null
+        && request.query.limit > 0
+        && request.query.limit <= 50;
+      allow create, update, delete: if false;
+    }
+
+    match /matchLogs/{matchId} {
+      allow get: if isAuthenticated() && resource != null && resource.data.get('ownerId', '') == request.auth.uid;
+      allow list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && request.query.limit != null
+        && request.query.limit > 0
+        && request.query.limit <= 50;
+      allow create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

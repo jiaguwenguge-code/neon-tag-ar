@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d1117" />
+    <title>霓虹派对 AR — 零外设实景激光与彩弹对战</title>
+    <meta
+      name="description"
+      content="《霓虹派对 AR》把你的手机变成潮流涂鸦激光/彩弹发射器！单人迎战100波无人机与11大Boss，或用4位房间码与好友展开4人混战/3v3团队对决。"
+    />
+    <link rel="icon" type="image/png" href="./assets/logo_emblem.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Noto+Sans+SC:wght@400;500;700;900&family=Rubik:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Live camera video underlay (visible during AR battle when camera is active) -->
+      <video id="ar-camera-video" playsinline autoplay muted aria-hidden="true"></video>
+
+      <!-- Full-bleed Three.js WebGL stage (arena battle OR gunsmith 3D weapon turntable) -->
+      <div id="three-stage" aria-label="3D AR 战斗与武器预览舞台"></div>
+
+      <!-- Fullscreen visual VFX overlays (flashbang, paint splat, hit vignette) -->
+      <div id="vfx-flash-overlay" aria-hidden="true"></div>
+      <div id="vfx-damage-overlay" aria-hidden="true"></div>
+      <div id="vfx-splat-layer" aria-hidden="true"></div>
+
+      <!-- Dynamic UI root mounted by TypeScript -->
+      <div id="ui-root"></div>
+
+      <!-- Toast notifications -->
+      <div id="toast-region" popover="manual" class="toast-region" aria-live="polite"></div>
+    </div>
+
+    <!-- Native Modal: Mandatory 18+ Safety & Low-Flash Settings -->
+    <dialog id="safety-dialog" aria-labelledby="safety-dialog-title">
+      <div class="dialog-panel safety-panel">
+        <div class="dialog-brand-row">
+          <img src="./assets/logo_emblem.png" alt="霓虹派对 AR 徽章" class="dialog-emblem" />
+          <div>
+            <h1 id="safety-dialog-title">安全游玩与健康须知</h1>
+            <p class="dialog-subtitle">进入《霓虹派对 AR》实景对战前，请确认以下注意事项</p>
+          </div>
+        </div>
+
+        <ul class="safety-list">
+          <li><strong>场地安全：</strong>仅限在光线充足、无障碍物的私人室内或封闭院落游玩，切勿在街道、楼梯口、公路或公共场所使用。</li>
+          <li><strong>原地瞄准：</strong>对战时请双脚站稳、原地转身瞄准，不要奔跑或跳跃；仅将镜头对准知情同意参与的朋友。</li>
+          <li><strong>本地隐私：</strong>摄像头画面仅在你的手机本地实时分析，<strong>任何视频帧绝不会上传服务器</strong>。</li>
+          <li><strong>光敏提示：</strong>本游戏含闪光弹、霓虹激光等明亮闪动特效，癫痫、眩晕或光敏人群请开启下方护眼低闪烁模式或咨询医生。</li>
+        </ul>
+
+        <label class="switch-row" for="safety-low-flash-toggle">
+          <span>
+            <strong>护眼低闪烁模式</strong>
+            <small>降低闪光弹亮度并减弱高频光效，适合长时间游玩</small>
+          </span>
+          <input id="safety-low-flash-toggle" type="checkbox" />
+        </label>
+
+        <form method="dialog" class="dialog-actions">
+          <button type="submit" value="accept" class="btn btn-primary btn-lg" autofocus>
+            我已了解，开始派对！
+          </button>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- Native Modal: Cloud Sign-In / Browser Fallback -->
+    <dialog id="auth-dialog" closedby="any" aria-labelledby="auth-dialog-title">
+      <div class="dialog-panel">
+        <h1 id="auth-dialog-title">云端同步与账号登录</h1>
+        <p class="dialog-copy" id="auth-dialog-desc">
+          登录后可将你的武器改装、补给箱收藏、赛季通行证进度、军阶与战绩同步至排行榜。
+        </p>
+        <div id="auth-error-box" class="alert-box" hidden></div>
+        <div id="auth-browser-fallback" class="browser-fallback-box" hidden>
+          <p>当前内嵌预览窗口可能阻止登录弹窗，请在新标签页打开完整浏览器页面完成登录：</p>
+          <a id="open-standalone-signin-link" href="./" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+            在浏览器中打开并登录
+          </a>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" id="btn-google-signin" class="btn btn-primary">使用 Google 账号登录</button>
+          <button type="button" id="btn-auth-close" class="btn btn-ghost">稍后再说</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Native Modal: Supply Crate Unboxing Reveal -->
+    <dialog id="crate-result-dialog" closedby="any" aria-labelledby="crate-result-title">
+      <div class="dialog-panel crate-reveal-panel">
+        <h1 id="crate-result-title">补给箱开启结果</h1>
+        <div id="crate-result-body"></div>
+        <form method="dialog" class="dialog-actions">
+          <button type="submit" value="ok" class="btn btn-primary" autofocus>收入仓库</button>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- Native Modal: Room / Create / Join Dialog -->
+    <dialog id="room-dialog" closedby="any" aria-labelledby="room-dialog-title">
+      <div class="dialog-panel room-modal-panel">
+        <div class="dialog-head-inline">
+          <h1 id="room-dialog-title">多人派对房间</h1>
+          <button type="button" id="btn-room-dialog-close" class="btn btn-icon" aria-label="关闭房间弹窗">✕</button>
+        </div>
+        <div id="room-dialog-body"></div>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

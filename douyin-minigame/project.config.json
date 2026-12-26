@@ -1,0 +1,22 @@
+{
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "enhance": true,
+    "postcss": false,
+    "minified": true,
+    "newFeature": true,
+    "coverView": true,
+    "autoAudits": false,
+    "checkInvalidKey": true,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": false,
+    "compileHotReLoad": false
+  },
+  "appid": "tt_REPLACE_WITH_YOUR_DOUYIN_APPID",
+  "projectname": "neon-tag-ar",
+  "condition": {},
+  "compileType": "minigame",
+  "libVersion": "2.95.0",
+  "miniprogramRoot": "./"
+}

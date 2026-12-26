@@ -1,0 +1,124 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "Player Profile",
+      "description": "Owner-only player account document. Economy, progression, unlocks, entitlements, and career stats are mutated exclusively by the Cloud Run Admin SDK backend; owners may create starter defaults and update safe preferences and owned loadout selections.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 40 },
+        "photoURL": { "type": "string", "maxLength": 512, "description": "Immutable trusted Google avatar URL (lh3-lh6.googleusercontent.com) or empty string." },
+        "xp": { "type": "integer", "minimum": 0, "maximum": 50000000 },
+        "passXp": { "type": "integer", "minimum": 0, "maximum": 50000000 },
+        "rank": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "nBucks": { "type": "integer", "minimum": 0, "maximum": 10000000 },
+        "elitePass": { "type": "boolean", "description": "Admin-SDK-only entitlement; always false on client create and immutable on client update." },
+        "equippedWeaponId": { "type": "string", "maxLength": 40 },
+        "equippedAttachments": { "type": "object", "description": "Slot-checked universal attachment IDs keyed by optic/emitter/grip/laser/cell." },
+        "equippedSkinId": { "type": "string", "maxLength": 40 },
+        "equippedTagCardId": { "type": "string", "maxLength": 40 },
+        "ownedWeaponIds": { "type": "array", "maxItems": 23 },
+        "ownedAttachmentIds": { "type": "array", "maxItems": 20 },
+        "ownedSkinIds": { "type": "array", "maxItems": 6 },
+        "ownedTagCardIds": { "type": "array", "maxItems": 3 },
+        "powerUpInventory": { "type": "object" },
+        "bestWave": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "totalTags": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "matchesPlayed": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "matchesWon": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "claimedFreeTiers": { "type": "array", "maxItems": 15, "items": { "type": "integer", "minimum": 1, "maximum": 15 } },
+        "claimedEliteTiers": { "type": "array", "maxItems": 15, "items": { "type": "integer", "minimum": 1, "maximum": 15 } },
+        "lowFlashMode": { "type": "boolean" },
+        "projectileStyle": { "type": "string", "enum": ["laser", "paintball"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Native Firestore Timestamp (== request.time on create, immutable)." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Native Firestore Timestamp (== request.time on update)." }
+      },
+      "required": [
+        "uid", "displayName", "photoURL", "xp", "passXp", "rank", "nBucks",
+        "elitePass", "equippedWeaponId", "equippedAttachments", "equippedSkinId",
+        "equippedTagCardId", "ownedWeaponIds", "ownedAttachmentIds",
+        "ownedSkinIds", "ownedTagCardIds", "powerUpInventory", "bestWave",
+        "totalTags", "matchesPlayed", "matchesWon", "claimedFreeTiers",
+        "claimedEliteTiers", "lowFlashMode", "projectileStyle", "createdAt", "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "Public Leaderboard Entry",
+      "description": "Server-maintained public ranking entry containing no PII or private account economy fields.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 40 },
+        "photoURL": { "type": "string", "maxLength": 512, "description": "Verified Google Auth picture URL or empty string." },
+        "xp": { "type": "integer", "minimum": 0, "maximum": 50000000 },
+        "rank": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "totalTags": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "bestWave": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "matchesWon": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "equippedTagCardId": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Native Firestore Timestamp." }
+      },
+      "required": ["uid", "displayName", "photoURL", "xp", "rank", "totalTags", "bestWave", "matchesWon", "equippedTagCardId", "updatedAt"]
+    },
+    "MatchLog": {
+      "title": "Match Log",
+      "description": "Server-written immutable match history record owned by the player.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "mode": { "type": "string", "enum": ["solo", "ffa", "teams"] },
+        "projectileStyle": { "type": "string", "enum": ["laser", "paintball"] },
+        "waveReached": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "tags": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "deaths": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "damageDealt": { "type": "integer", "minimum": 0, "maximum": 200000 },
+        "placement": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "rewardBucks": { "type": "integer", "minimum": 0, "maximum": 2500 },
+        "rewardXp": { "type": "integer", "minimum": 0, "maximum": 4000 },
+        "weaponId": { "type": "string", "maxLength": 40 },
+        "roomCode": { "type": "string", "maxLength": 16 },
+        "playedAt": { "type": "string", "format": "date-time", "description": "Native Firestore Timestamp." }
+      },
+      "required": [
+        "ownerId", "mode", "projectileStyle", "waveReached", "tags", "deaths",
+        "damageDealt", "placement", "rewardBucks", "rewardXp", "weaponId",
+        "roomCode", "playedAt"
+      ]
+    },
+    "SoloSession": {
+      "title": "Solo Session",
+      "description": "Ephemeral Admin-SDK-only single active solo run token document keyed by uid (client access denied).",
+      "type": "object",
+      "properties": {
+        "runId": { "type": "string", "maxLength": 64 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "weaponId": { "type": "string", "maxLength": 40 },
+        "projectileStyle": { "type": "string", "enum": ["laser", "paintball"] },
+        "verifiedWave": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "verifiedTags": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "verifiedDamage": { "type": "integer", "minimum": 0, "maximum": 200000 },
+        "startedAt": { "type": "string", "format": "date-time", "description": "Native Firestore Timestamp." },
+        "lastWaveAt": { "type": "string", "format": "date-time", "description": "Native Firestore Timestamp." }
+      },
+      "required": ["runId", "uid", "weaponId", "projectileStyle", "verifiedWave", "verifiedTags", "verifiedDamage", "startedAt", "lastWaveAt"]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": "PlayerProfile",
+      "description": "Owner-only player profile documents backing saves and loadout preferences."
+    },
+    "/leaderboard/{userId}": {
+      "schema": "LeaderboardEntry",
+      "description": "Server-written PII-free and economy-free public leaderboard."
+    },
+    "/matchLogs/{matchId}": {
+      "schema": "MatchLog",
+      "description": "Server-written owner-scoped immutable match result history entries."
+    },
+    "/soloSessions/{userId}": {
+      "schema": "SoloSession",
+      "description": "Admin-SDK-only ephemeral single active solo run tracking; inaccessible to clients."
+    }
+  }
+}
